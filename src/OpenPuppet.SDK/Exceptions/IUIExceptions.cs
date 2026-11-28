@@ -6,21 +6,17 @@ using System.Threading.Tasks;
 
 namespace OpenPuppet.SDK.Exceptions
 {
-    public class NotImplementedInterfaceException : Exception
-    {
-        public override string Message { get; }
-        public NotImplementedInterfaceException(string message)
-        {
-            Message = message;
-        }
-    }
-    
-    public class NotRegisteredException : Exception
-    {
-        public override string Message { get; }
-        public NotRegisteredException(string message)
-        {
-            Message = message;
-        }
-    }
+    /// <summary>
+    /// Thrown when the plugin being loaded doesn't implement the interface required.
+    /// </summary>
+    /// <param name="message">Extra details</param>
+    public class NotImplementedInterfaceException(string message) : Exception(message)
+    { }
+
+    /// <summary>
+    /// Thrown when something is trying to use something that isn't registered.
+    /// </summary>
+    /// <param name="message">Extra details</param>
+    public class NotRegisteredException(string message) : Exception(message)
+    { }
 }

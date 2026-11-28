@@ -13,8 +13,8 @@ namespace OpenPuppet.Preferences
     public static class Windows
     {
         private static readonly List<string> OpenWindows = new();
-        private static readonly string WindowsFile = Path.Combine(SDK.SDK.DataPath, "Preferences", "last_windows.json");
-        private static readonly string LayoutDir = Path.Combine(SDK.SDK.DataPath, "Preferences", "layouts");
+        private static readonly string WindowsFile = Path.Join(SDK.SDK.DataPath, "Preferences", "last_windows.json");
+        private static readonly string LayoutDir = Path.Join(SDK.SDK.DataPath, "Preferences", "layouts");
         private static bool IsLoaded = false; // This fixes the event handling running twice
 
         public static void SubscribeToEvents()
@@ -46,7 +46,7 @@ namespace OpenPuppet.Preferences
         public static void OnFinishedLoading(object? sender, EventArgs args)
         {
             if (IsLoaded) return;
-            Global.MainPlugin.Logger.WriteLine(SDK.Logger.ILogger.Level.Log, "Attempting to load previous layout");
+            Logger.LogInfo("Attempting to load previous layout");
             OpenPreviousWindows();
             OpenLayout("default");
             IsLoaded = true;
@@ -65,7 +65,7 @@ namespace OpenPuppet.Preferences
                     string[]? data = JsonSerializer.Deserialize<string[]>(File.ReadAllText(WindowsFile));
                     if (data == null)
                     {
-                        Global.MainPlugin.Logger.WriteLine(Logger.ILogger.Level.Error, "Failed to load last opened windows");
+                        Logger.LogTrace("Failed to load last opened windows");
                         SavePreviousWindows();
                     }
                     else
@@ -78,7 +78,7 @@ namespace OpenPuppet.Preferences
                 }
                 catch (Exception ex)
                 {
-                    Global.MainPlugin.Logger.WriteLine(Logger.ILogger.Level.Error, "Failed to load last opened windows: " + ex.Message);
+                    Logger.LogTrace("Failed to load last opened windows: " + ex.Message);
                     SavePreviousWindows();
                 }
             }
@@ -103,18 +103,18 @@ namespace OpenPuppet.Preferences
 
         public static bool OpenLayout(string id)
         {
-            if (!File.Exists(Path.Combine(LayoutDir, $"{id}.ini"))) return false;
+            if (!File.Exists(Path.Join(LayoutDir, $"{id}.ini"))) return false;
 
             try
             {
-                string file = File.ReadAllText(Path.Combine(LayoutDir, $"{id}.ini"));
+                string file = File.ReadAllText(Path.Join(LayoutDir, $"{id}.ini"));
                 ImGui.LoadIniSettingsFromMemory(file);
 
                 return true;
             }
             catch (Exception ex)
             {
-                Global.MainPlugin.Logger.WriteLine(SDK.Logger.ILogger.Level.Error, "Failed to load ImGui layout: " + ex.Message);
+                Logger.LogTrace("Failed to load ImGui layout: " + ex.Message);
                 return false;
             }
         }
@@ -124,7 +124,7 @@ namespace OpenPuppet.Preferences
             if (!Directory.Exists(LayoutDir))
                 Directory.CreateDirectory(LayoutDir);
 
-            File.WriteAllText(Path.Combine(LayoutDir, $"{id}.ini"), ImGui.SaveIniSettingsToMemory());
+            File.WriteAllText(Path.Join(LayoutDir, $"{id}.ini"), ImGui.SaveIniSettingsToMemory());
         }
     }
 }

@@ -15,7 +15,7 @@ using System.Threading.Tasks;
 
 namespace OpenPuppet.SDK.GameObject
 {
-    public class VectorGameObject<vtx> : ISceneGameObject where vtx : IVertex<vtx>
+    public class VectorGameObject<vtxT> : ISceneGameObject where vtxT : IVertex<vtxT>
     {
         public Guid ID => Guid.NewGuid();
 
@@ -26,24 +26,24 @@ namespace OpenPuppet.SDK.GameObject
 
         public string VectorAssetPath { get; set; } = string.Empty;
         [JsonIgnore] public UnifiedVector VectorASTCache { get; set; }
-        [JsonIgnore] VertexMesh<vtx> MeshCache { get; set; }
-        [JsonIgnore] Model<vtx> Model { get; set; } = null!;
+        [JsonIgnore] VertexMesh<vtxT> MeshCache { get; set; }
+        [JsonIgnore] Model<vtxT> Model { get; set; } = null!;
 
         public VectorGameObject(string vectorAssetPath)
         {
-            this.VectorAssetPath = vectorAssetPath;
+            VectorAssetPath = vectorAssetPath;
 
             if (ProjectManager.ActiveProject != null)
-                vectorAssetPath = Path.Combine(ProjectManager.ActiveProject.Directory, vectorAssetPath);
+                vectorAssetPath = Path.Join(ProjectManager.ActiveProject.Directory, vectorAssetPath);
 
             VectorASTCache = IVectorASTComponent.LoadFromDisk(vectorAssetPath);
 
-            MeshCache = VectorMesher.GenerateUnifiedMesh<vtx>(VectorASTCache);
+            MeshCache = VectorMesher.GenerateUnifiedMesh<vtxT>(VectorASTCache);
         }
 
         public unsafe void Draw(GL gl)
         {
-            if (Model is null) Model = new(gl, MeshCache);
+            Model ??= new(gl, MeshCache);
 
             Model.Bind(gl);
 

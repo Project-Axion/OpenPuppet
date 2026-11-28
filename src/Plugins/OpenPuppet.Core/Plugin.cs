@@ -1,4 +1,5 @@
 ﻿using ImGuiNET;
+using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json;
 using OpenPuppet.Core.Dialogs;
 using OpenPuppet.Core.Mutators;
@@ -19,14 +20,14 @@ namespace OpenPuppet.Core
     {
         public const string PluginID = "com.openpuppet.core";
 
-        public Logger.PluginLogger Logger { get; internal set; } = SDK.Logger.LogManager.RequestPluginLogger(PluginID);
-
         private bool shutdown = false;
 
-        public void OnInitialized()
+        public void OnInitialized(IServiceCollection services)
         {
+            SDK.Logger.InitLogger(PluginID);
+
             Global.MainPlugin = this;
-            Logger.WriteLine(SDK.Logger.ILogger.Level.Log, "Hello Core");
+            Logger.LogInfo("Hello Core");
 
             SDK.SDK.JsonTypeBinder.AllowedAssemblies.Add(Assembly.GetExecutingAssembly());
 
@@ -36,10 +37,10 @@ namespace OpenPuppet.Core
             IMutator<Color3>.RegisterMutator(typeof(Color3Mutator));
             IMutator<Color4>.RegisterMutator(typeof(Color4Mutator));
 
-            if (!File.Exists(Path.Combine(SDK.SDK.DataPath, "projcache")))
-                File.WriteAllText(Path.Combine(SDK.SDK.DataPath, "projcache"), "");
+            if (!File.Exists(Path.Join(SDK.SDK.DataPath, "projcache")))
+                File.WriteAllText(Path.Join(SDK.SDK.DataPath, "projcache"), "");
 
-            Projects.RecentProjects = File.ReadAllLines(Path.Combine(SDK.SDK.DataPath, "projcache")).ToList();
+            Projects.RecentProjects = File.ReadAllLines(Path.Join(SDK.SDK.DataPath, "projcache")).ToList();
 
             ContextMenu.AddMenuList("File");
             ContextMenu.AddMenuList("File.Import");
@@ -52,11 +53,12 @@ namespace OpenPuppet.Core
             IUIWindow.Register("openpuppet.core.viewport", typeof(Viewport));
             IUIWindow.Register("openpuppet.core.properties", typeof(Properties));
             IUIWindow.Register("openpuppet.settings", typeof(SettingsWindow));
-            IUIWindow.Register("openpuppet.core.project", typeof(Project));
+            IUIWindow.Register("openpuppet.core.project", typeof(ProjectWindow));
             IUIWindow.Register("openpuppet.core.hierarchy", typeof(Hierarchy));
 
             IUIDialog.Register("openpuppet.core.createproject", typeof(CreateProject));
             IUIDialog.Register("openpuppet.core.welcome", typeof(WelcomeDialog));
+            IUIDialog.Register("openpuppet.core.error", typeof(ErrorDialog));
 
             IEasingMode.Register("openpuppet.core.linear", new LinearEasing());
 
@@ -94,17 +96,20 @@ namespace OpenPuppet.Core
 
             if (ProjectManager.ActiveProject == null)
                 IUIDialog.Open("openpuppet.core.welcome");
+
+            Logger.LogInfo("Registering services");
+            services.AddSingleton<IProjectManager, Project>();
+            services.AddSingleton<IErrorReporter, ErrorReporter>();
+            Logger.LogDebug("Finished registering services");
         }
 
         public void OnShutdown()
         {
             if (shutdown) return;
             Events.Unsubscribe();
-            Logger.Dispose();
             shutdown = true;
 
             // See if this maybe works?
-            Global.MainPlugin.Logger = null;
             Global.MainPlugin = null;
         }
 

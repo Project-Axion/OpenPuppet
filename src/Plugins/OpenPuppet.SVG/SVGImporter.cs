@@ -13,17 +13,19 @@ namespace OpenPuppet.SVG
 {
     public static class SVGImporter
     {
-        static Dictionary<string, Func<XElement, RectangleF, ColoredVectorComponent[]>> Importers = new() 
+        static readonly Dictionary<string, Func<XElement, RectangleF, ColoredVectorComponent[]>> Importers = new()
         {
             {"rect",RectImporter},
             {"circle",CircleImporter},
             {"ellipse",EllipseImporter},
         };
 
-        public static UnifiedVector ImportSVG(string path)
+        public static UnifiedVector ImportSVG(string path, CancellationToken? ct = null)
         {
             if (!File.Exists(path))
                 throw new Exception($"SVG file {path} does not exist");
+
+            ct?.ThrowIfCancellationRequested();
 
             var doc = XDocument.Parse(File.ReadAllText(path));
 
@@ -51,27 +53,36 @@ namespace OpenPuppet.SVG
                 viewbox.Height = float.Parse(doc.Root.AttributeOrDefault("height", "200").Value);
             }
 
+            ct?.ThrowIfCancellationRequested();
+
             List<ColoredVectorComponent> Components = new();
 
             foreach (var item in doc.Descendants())
             {
                 var name = item.Name.LocalName.ToLowerInvariant();
 
-                if (Importers.ContainsKey(name))
+                if (Importers.TryGetValue(name, out var val))
                 {
-                    var imported = Importers[name](item, viewbox);
+                    var imported = val(item, viewbox);
                     Components.AddRange(imported);
                 }
+
+                ct?.ThrowIfCancellationRequested();
             }
 
             return new(Components);
         }
 
-        static ColoredVectorComponent[] RectImporter(XElement element,RectangleF Viewbox)
+        public static Task<UnifiedVector> ImportSVGAsync(string path, CancellationToken ct)
+        {
+            return Task.Run(() => { return ImportSVG(path, ct); }, ct);
+        }
+
+        static ColoredVectorComponent[] RectImporter(XElement element, RectangleF Viewbox)
         {
             var biggest = Math.Max(Viewbox.Width, Viewbox.Height);
 
-            var x = (float.Parse(element.AttributeOrDefault("x","0").Value) - Viewbox.X) / biggest;
+            var x = (float.Parse(element.AttributeOrDefault("x", "0").Value) - Viewbox.X) / biggest;
             var y = (float.Parse(element.AttributeOrDefault("y", "0").Value) - Viewbox.Y) / biggest;
             var w = float.Parse(element.AttributeOrDefault("width", "0").Value) / biggest;
             var h = float.Parse(element.AttributeOrDefault("height", "0").Value) / biggest;
@@ -86,7 +97,7 @@ namespace OpenPuppet.SVG
             {
                 var color4 = SixLabors.ImageSharp.Color.Parse(fill.Value).ToPixel<Rgba32>().ToVector4();
 
-                components.Add(new(component,new VectorSolidColorSampler(color4)));
+                components.Add(new(component, new VectorSolidColorSampler(color4)));
             }
 
             var stroke = element.Attribute("stroke");
@@ -98,7 +109,7 @@ namespace OpenPuppet.SVG
 
                 components.Add(
                     new(
-                        new SolidifyComponent(component, strokew / 2, strokew / 2), 
+                        new SolidifyComponent(component, strokew / 2, strokew / 2),
                         new VectorSolidColorSampler(color4)
                     )
                 );
@@ -157,7 +168,7 @@ namespace OpenPuppet.SVG
 
             List<ColoredVectorComponent> components = new();
 
-            IVectorASTComponent component = new EllipseComponent(new(x, y), new(rx,ry));
+            IVectorASTComponent component = new EllipseComponent(new(x, y), new(rx, ry));
 
             var fill = element.Attribute("fill");
 
@@ -186,7 +197,7 @@ namespace OpenPuppet.SVG
             return components.ToArray();
         }
 
-        static XAttribute AttributeOrDefault(this XElement element, string attr,string defaultValue = "") =>
+        static XAttribute AttributeOrDefault(this XElement element, string attr, string defaultValue = "") =>
             element.Attribute(attr) ?? new XAttribute(attr, defaultValue);
     }
 }

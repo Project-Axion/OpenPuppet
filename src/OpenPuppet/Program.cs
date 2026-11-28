@@ -41,20 +41,21 @@ namespace OpenPuppet
 
         static ImGuiController cont = null;
 
-        public static readonly Logger.PluginLogger logger = Logger.LogManager.RequestPluginLogger("openpuppet");
-
         // Just so we can see how long it takes for it to start up
         internal static Stopwatch startupSW;
 
         static void Main(string[] args)
         {
+            Logger.InitLogger("openpuppet.runner", true);
+
+            SDK.SDK.Init();
+
             if (args.Length > 0)
             {
                 if (args[0] == "clean")
                 {
-                    logger.Dispose();
-                    if (Directory.Exists(Logger.LogPath))
-                        Directory.Delete(Logger.LogPath, true);
+                    if (Directory.Exists(Logger.AppLogDirPath))
+                        Directory.Delete(Logger.AppLogDirPath, true);
                     Environment.Exit(0);
                 }
             }
@@ -86,7 +87,7 @@ namespace OpenPuppet
                     if (soft) SoftRestart();
                     else
                     {
-                        logger.WriteLine($"Launching {Assembly.GetExecutingAssembly().Location.Replace(".dll", ".exe")}");
+                        Logger.LogDebug($"Launching {Assembly.GetExecutingAssembly().Location.Replace(".dll", ".exe")}");
                         window.Close();
                         Process.Start(Assembly.GetExecutingAssembly().Location.Replace(".dll", ".exe"));
                         Environment.Exit(0);
@@ -102,22 +103,44 @@ namespace OpenPuppet
             }
             catch (Exception ex)
             {
-                logger.WriteLine(
-                    Logger.ILogger.Level.Error,
+                Logger.LogTrace(
                     $"Exception occurred while running main window: {ex.Message} ({ex.GetType()})"
+                );
+
+                Logger.LogInfo(
+                    "An exception at this level is irrecoverable, the application will " +
+                    "automatically attempt to restart"
                 );
 
                 if (ex.GetType() == typeof(Silk.NET.GLFW.GlfwException))
                 {
                     // Temporary message
-                    logger.WriteLine(
-                        Logger.ILogger.Level.Warn,
+                    Logger.LogWarning(
                         "The above exception may occur if you are using an extremely low-end " +
                         "GPU, or integrated graphics. If you have multiple GPUs, please modify " +
                         "the operating system settings to ensure that OpenPuppet uses the " +
                         "correct GPU."
                     );
                 }
+
+                foreach (var plugin in IPlugin.RegisteredPlugins)
+                {
+                    try
+                    {
+                        IPlugin.UnloadPlugin(plugin.Key);
+                    } catch
+                    {
+                        IPlugin.DisablePlugin(plugin.Key);
+                    }
+                }
+
+                string path = Environment.ProcessPath; //Assembly.GetEntryAssembly().Location;
+                Logger.LogDebug($"Starting {path}");
+                ProcessStartInfo start = new(path);
+                start.ArgumentList.Add("--recovered-from-crash");
+                Process.Start(start);
+
+                Environment.Exit(1);
             }
         }
 
@@ -138,7 +161,7 @@ namespace OpenPuppet
             LoadPlugins();
 
             startupSW.Stop();
-            logger.WriteLine(Logger.ILogger.Level.OK, $"Started up in {startupSW.Elapsed}");
+            Logger.LogDebug($"Started up in {startupSW.Elapsed}");
         }
         static void Update(double deltaSeconds)
         {
@@ -294,15 +317,11 @@ namespace OpenPuppet
                 }
                 catch (Exception ex)
                 {
-                    logger.WriteLine(
-                        Logger.ILogger.Level.Warn,
+                    Logger.LogWarning(
                         $"\"{plugin.Key}\" failed to shut down: {ex.Message}"
                     );
                 }
             }
-
-            SDK.SDK.DestroyLogger();
-            logger.Dispose();
         }
 
         static void LoadPlugins()
@@ -347,7 +366,7 @@ namespace OpenPuppet
 
         static void SoftRestart()
         {
-            logger.WriteLine("Starting soft restart");
+            Logger.LogDebug("Starting soft restart");
 
             ContextMenu.Root.Nodes.Clear();
             IUIWindow.CloseAll();
@@ -364,8 +383,7 @@ namespace OpenPuppet
                 }
                 catch (Exception ex)
                 {
-                    logger.WriteLine(
-                        Logger.ILogger.Level.Warn,
+                    Logger.LogTrace(
                         $"\"{plugin.Key}\" failed to shut down: {ex.Message}"
                     );
                 }
@@ -375,7 +393,7 @@ namespace OpenPuppet
 
             LoadPlugins();
 
-            logger.WriteLine("Finished soft restart");
+            Logger.LogDebug("Finished soft restart");
         }
     }
 }
